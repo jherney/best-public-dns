@@ -43,7 +43,8 @@ A zero-build web app that helps identify the best public DNS resolver for the vi
 - Downloadable, ready-to-run setup scripts per resolver for each platform:
   - **Windows** (PowerShell): sets DNS on all active adapters, self-elevates to administrator, flushes the DNS cache; revert with `-Revert`
   - **macOS** (bash): sets DNS on every network service via `networksetup`, self-sudo re-exec, flushes the DNS cache; revert with `--revert`
-  - **Linux** (bash): auto-detects NetworkManager, systemd-resolved (with optional opportunistic DNS-over-TLS), or `/etc/resolv.conf` fallback; revert with `--revert`
+  - **Linux** (bash): auto-detects NetworkManager, systemd-resolved (with optional opportunistic DNS-over-TLS, also set through NetworkManager where supported), or `/etc/resolv.conf` fallback; revert with `--revert`
+  - Resolvers identified only by a hostname (NextDNS, custom resolvers) are resolved to an IP address when the script runs
 - Live script preview before download, plus copy-to-clipboard and download-all-platforms
 
 **Interface**
