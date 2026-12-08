@@ -53,7 +53,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 table{width:100%;border-collapse:collapse;min-width:760px}
 th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;user-select:none;white-space:nowrap}
-th:hover{color:var(--text)}
+th:hover,th:focus-visible{color:var(--text)}
+th:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 th .arr{opacity:.5;font-size:.7rem}
 .winner{background:#55d6be14;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .provider{font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -63,7 +64,6 @@ th .arr{opacity:.5;font-size:.7rem}
 .tag.eu{border-color:var(--accent);color:var(--accent)}
 .bar{height:6px;background:var(--accent);border-radius:999px;margin-top:5px;min-width:55px}
 .error{color:var(--bad)}
-.ok{color:var(--ok)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .metric{border:1px solid var(--line);border-radius:12px;padding:14px}
 .metric span{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
@@ -105,7 +105,7 @@ footer{margin:34px 0 10px;text-align:center}
 .badge.no{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
 .badge.unk{background:var(--bg);color:var(--muted)}
 @media(max-width:680px){main{padding-top:34px}.grid{grid-template-columns:1fr}table{min-width:640px}}
-@media print{body{background:#fff;color:#000}.controls,.row-actions,.tablebar,.headrow,button,#cancel,#theme,#historyCard,.progress{details.card{display:none}.card{background:#fff;border-color:#ccc}dialog{display:none}}
+@media print{body{background:#fff;color:#000}.controls,.row-actions,.tablebar,.headrow,button,#historyCard,.progress,details.card,dialog{display:none}.card{background:#fff;border-color:#ccc}}
 </style>
 </head>
 <body>
@@ -116,7 +116,7 @@ footer{margin:34px 0 10px;text-align:center}
 <div class="headrow">
 <span id="client" class="chip" hidden></span>
 <button id="theme" class="ghost icon" aria-label="Toggle dark or light theme" title="Toggle theme">
-<svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+<svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></svg>
 </button>
 </div>
 </header>
@@ -134,9 +134,7 @@ footer{margin:34px 0 10px;text-align:center}
 <option value="custom">Custom weights…</option>
 </select></label>
 <label>Query type
-<select id="qtype">
-<option>A</option><option>AAAA</option><option>HTTPS</option><option>TXT</option><option>MX</option><option>NS</option><option>CNAME</option><option>CAA</option>
-</select></label>
+<select id="qtype"></select></label>
 <label>Rounds per resolver<input id="rounds" type="number" min="1" max="15" value="5"></label>
 <label>Timeout
 <select id="timeout">
@@ -225,7 +223,7 @@ footer{margin:34px 0 10px;text-align:center}
 <section class="card" id="historyCard" aria-label="History">
 <h2>History</h2>
 <p class="muted small">The last 20 runs are stored locally in this browser. Bars show cached lookup latency; grey bars are the previous run.</p>
-<canvas id="chart" height="240"></canvas>
+<canvas id="chart" height="270"></canvas>
 <div id="historyList" class="hlist"></div>
 <div class="row-actions"><button class="ghost sm" id="clearHistory">Clear history</button></div>
 </section>
@@ -308,7 +306,7 @@ const R=[
 {n:'DNSPod',ip:'119.29.29.29',u:'https://doh.pub/dns-query',nc:1,t:['unfiltered'],region:'CN',privacy:3,security:0,family:0,ads:0,dot:'doh.pub'}
 ];
 const BASE_DOMAINS=['google.com','github.com','wikipedia.org','cloudflare.com','youtube.com','example.org','ietf.org'];
-const QT={A:1,NS:2,CNAME:5,SOA:6,PTR:12,MX:15,TXT:16,AAAA:28,CAA:257,SVCB:64,HTTPS:65};
+const QT={A:1,AAAA:28,HTTPS:65,TXT:16,MX:15,NS:2,CNAME:5,CAA:257};
 const PRESETS={
 speed:{speed:9,reliability:1},
 balanced:{speed:4,privacy:2,security:2,family:1,ads:1,reliability:1},
@@ -318,6 +316,8 @@ family:{speed:3.5,family:5.5,reliability:1},
 ads:{speed:3.5,ads:5.5,reliability:1},
 custom:null
 };
+const ICON_SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+const ICON_MOON='<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
 const LS_SETTINGS='bpd-settings',LS_HISTORY='bpd-history',LS_CUSTOM='bpd-custom';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -327,33 +327,55 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const stdev=a=>{if(a.length<2)return 0;const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const sumW=w=>Object.values(w).reduce((s,v)=>s+v,0);
-const b64enc=s=>{const b=new TextEncoder().encode(s);let o='';b.forEach(x=>o+=String.fromCharCode(x));return btoa(o).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const b64url=bytes=>{let o='';bytes.forEach(x=>o+=String.fromCharCode(x));return btoa(o).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const b64enc=s=>b64url(new TextEncoder().encode(s));
 const b64dec=s=>{const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))};
+const hasFixedIp=r=>!!r.ip&&r.ip!=='custom'&&r.ip!=='per config';
+
+// Validators shared by stored settings and shared links
+const isBool=v=>typeof v==='boolean';
+const VALID={
+  priority:v=>typeof v==='string'&&Object.hasOwn(PRESETS,v),
+  qtype:v=>typeof v==='string'&&Object.hasOwn(QT,v),
+  rounds:v=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=15,
+  timeout:v=>[2000,5000,10000].includes(v),
+  parallel:isBool,filters:isBool,randomize:isBool,sound:isBool,
+  theme:v=>v==='dark'||v==='light',
+  domains:v=>Array.isArray(v)&&v.every(d=>typeof d==='string')
+};
+const SHARED_KEYS=['priority','qtype','rounds','timeout','parallel','filters','randomize','theme'];
+const DEFAULT_WEIGHTS={speed:3.5,privacy:5.5,security:1,family:1,ads:1,reliability:1,dnssec:0};
+function mergeSettings(target,src,keys){
+  if(!src||typeof src!=='object')return target;
+  for(const k of keys)if(src[k]!==undefined&&VALID[k](src[k]))target[k]=src[k];
+  if(src.weights&&typeof src.weights==='object')for(const k of Object.keys(DEFAULT_WEIGHTS)){const v=src.weights[k];if(typeof v==='number'&&v>=0&&v<=10)target.weights[k]=v}
+  return target;
+}
 
 let settings=loadSettings();
 let state={results:null,sort:{key:'s',dir:-1},expanded:new Set(),running:false,lastWinner:null,scriptPinned:null};
 let runController=null;
 
 function loadSettings(){
-  const def={priority:'speed',qtype:'A',rounds:5,timeout:5000,parallel:true,filters:true,randomize:false,sound:false,weights:{speed:3.5,privacy:5.5,security:1,family:1,ads:1,reliability:1,dnssec:0},theme:'dark',domains:[]};
-  try{const s=JSON.parse(localStorage.getItem(LS_SETTINGS)||'{}');return {...def,...s,weights:{...def.weights,...(s.weights||{})}}
-  }catch{return def}
+  const def={priority:'speed',qtype:'A',rounds:5,timeout:5000,parallel:true,filters:true,randomize:false,sound:false,weights:{...DEFAULT_WEIGHTS},theme:'dark',domains:[]};
+  try{return mergeSettings(def,JSON.parse(localStorage.getItem(LS_SETTINGS)||'{}'),Object.keys(VALID))}catch{return def}
 }
 function saveSettings(){localStorage.setItem(LS_SETTINGS,JSON.stringify(settings))}
 const CUSTOM_NAME=/^[\w .()+&-]{1,40}$/;
 function validDohUrl(u){try{const x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password&&!/['"`$\\<>\s]/.test(u)?x.href:null}catch{return null}}
-function customResolvers(){try{const c=JSON.parse(localStorage.getItem(LS_CUSTOM)||'[]');return Array.isArray(c)?c.filter(r=>r&&CUSTOM_NAME.test(r.n)&&validDohUrl(r.u)).map(r=>({n:r.n,u:validDohUrl(r.u),ip:'custom',t:['custom'],region:'Custom',privacy:5,security:0,family:0,ads:0,dot:''})):[]}catch{return[]}}
-function saveCustom(c){localStorage.setItem(LS_CUSTOM,JSON.stringify(c))}
+function customEntry(n,u){return{n,u,ip:'custom',t:['custom'],region:'Custom',privacy:5,security:0,family:0,ads:0,dot:''}}
+function customResolvers(){try{const c=JSON.parse(localStorage.getItem(LS_CUSTOM)||'[]');return Array.isArray(c)?c.filter(r=>r&&CUSTOM_NAME.test(r.n)&&validDohUrl(r.u)).map(r=>customEntry(r.n,validDohUrl(r.u))):[]}catch{return[]}}
+function saveCustom(c){localStorage.setItem(LS_CUSTOM,JSON.stringify(c.map(r=>({n:r.n,u:r.u}))))}
 function allResolvers(){return R.concat(customResolvers())}
-function history(){try{return JSON.parse(localStorage.getItem(LS_HISTORY)||'[]')}catch{return[]}}
-function pushHistory(e){const h=history();h.push(e);while(h.length>20)h.shift();localStorage.setItem(LS_HISTORY,JSON.stringify(h))}
-function prevRunResults(){const h=history();if(h.length<2)return null;return Object.fromEntries(h[h.length-2].results.map(r=>[r.n,r]))}
+function loadHistory(){try{const h=JSON.parse(localStorage.getItem(LS_HISTORY)||'[]');return Array.isArray(h)?h:[]}catch{return[]}}
+function pushHistory(e){const h=loadHistory();h.push(e);while(h.length>20)h.shift();localStorage.setItem(LS_HISTORY,JSON.stringify(h))}
+function prevRunResults(){const h=loadHistory();if(h.length<2)return null;return Object.fromEntries(h[h.length-2].results.map(r=>[r.n,r]))}
 
 function wire(d,type){
   const b=[0,0,1,0,0,1,0,0,0,0,0,0];
   for(const p of d.split('.')){b.push(p.length);for(const c of p)b.push(c.charCodeAt(0))}
   b.push(0);const t=QT[type]||1;b.push((t>>8)&255,t&255,0,1);
-  return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return b64url(b);
 }
 function parseDns(msg){
   if(!msg||msg.length<12)return{rcode:-1,ttls:[]};
@@ -362,7 +384,7 @@ function parseDns(msg){
   const skipName=()=>{while(off<msg.length){const l=msg[off];if(l===0){off++;return}if((l&192)===192){off+=2;return}off+=l+1}};
   for(let i=0;i<qd&&off<msg.length;i++){skipName();off+=4}
   const ttls=[];
-  for(let i=0;i<an&&off+10<msg.length;i++){
+  for(let i=0;i<an&&off<msg.length;i++){
     skipName();if(off+10>msg.length)break;
     const type=(msg[off]<<8)|msg[off+1];off+=4;
     const ttl=((msg[off]<<24)|(msg[off+1]<<16)|(msg[off+2]<<8)|msg[off+3])>>>0;off+=4;
@@ -392,17 +414,22 @@ async function probeDnssec(r,opts,signal){
     return'unknown';
   }catch{return'unknown'}
 }
+// Rejects with an AbortError once the run is cancelled, so cancelled
+// queries are not counted as resolver failures.
 async function testResolver(r,opts,domains,signal){
   if(r.nc)return{...r,c:null,cached:[],uncached:[],u2:null,fail:1,dnssec:'unknown',ttls:[],blocked:true};
+  const checkAbort=()=>{if(signal.aborted)throw new DOMException('Benchmark cancelled','AbortError')};
   const cached=[],uncached=[],ttls=[];
   let fail=0,total=0;
   await q(r.u,'example.com',opts.qtype,opts.timeout,signal).catch(()=>null);
+  checkAbort();
   const dnssec=await probeDnssec(r,opts,signal);
+  checkAbort();
   for(let i=0;i<opts.rounds;i++){
-    try{const c=await q(r.u,domains[i%domains.length],opts.qtype,opts.timeout,signal);cached.push(c.ms);if(c.msg.ttls.length)ttls.push(...c.msg.ttls)}catch{fail++}
+    try{const c=await q(r.u,domains[i%domains.length],opts.qtype,opts.timeout,signal);cached.push(c.ms);if(c.msg.ttls.length)ttls.push(...c.msg.ttls)}catch{checkAbort();fail++}
     total++;
     const sub=crypto.getRandomValues(new Uint32Array(1))[0].toString(36)+'.'+i+'.example.com';
-    try{const u=await q(r.u,sub,opts.qtype,opts.timeout,signal);uncached.push(u.ms);if(u.msg.ttls.length)ttls.push(...u.msg.ttls)}catch{fail++}
+    try{const u=await q(r.u,sub,opts.qtype,opts.timeout,signal);uncached.push(u.ms);if(u.msg.ttls.length)ttls.push(...u.msg.ttls)}catch{checkAbort();fail++}
     total++;
   }
   return{...r,c:cached.length?med(cached):null,cached,uncached,u2:uncached.length?med(uncached):null,fail:fail/total,dnssec,ttls};
@@ -420,49 +447,57 @@ function score(r,w){
 function effectiveWeights(){return settings.priority==='custom'?settings.weights:PRESETS[settings.priority]}
 function currentDomains(){return BASE_DOMAINS.concat(settings.domains.filter(d=>d&&!BASE_DOMAINS.includes(d)))}
 function runOpts(){return{qtype:settings.qtype,timeout:settings.timeout,rounds:clamp(Math.round(settings.rounds)||5,1,15)}}
+function finishedResults(){return(state.results||[]).filter(r=>!r.pending)}
+// Finished results with scores, best first: the order used for ranks and exports
+function rankByScore(list,w){return list.map(r=>({r,s:score(r,w)})).sort((a,b)=>b.s-a.s)}
+function fastestCached(list){const c=list.filter(r=>r.c!=null);return c.length?c.reduce((a,b)=>a.c<b.c?a:b):null}
+function mostReliable(list){const t=list.filter(r=>!r.blocked);return t.length?t.reduce((a,b)=>a.fail<b.fail?a:b):null}
 
 async function runBenchmark(){
   if(state.running)return;
-  cancelRun(true);
   const ctrl=new AbortController();runController=ctrl;
   state.running=true;
-  const b=$('#run');b.disabled=true;$('#cancel').disabled=false;
+  $('#run').disabled=true;$('#cancel').disabled=false;
   const opts=runOpts();
-  const domains=settings.randomize?shuffle(currentDomains().slice()):currentDomains().slice();
-  let list=allResolvers().filter(r=>settings.filters||!r.f);
+  const domains=settings.randomize?shuffle(currentDomains()):currentDomains();
+  const list=allResolvers().filter(r=>settings.filters||!r.f);
   const results=list.map(r=>({...r,pending:true}));
-  state.results=results;
-  render();
-  const started=performance.now();
-  const done=()=>{const c=results.filter(r=>!r.pending).length;const pct=Math.round(c/results.length*100);$('#bar').style.width=pct+'%';$('.progress').setAttribute('aria-valuenow',pct)};
-  const finishOne=i=>r=>{results[i]=r;done();render()};
+  let completed=[];
   try{
+    state.results=results;
+    render();
+    const started=performance.now();
+    const done=()=>{const c=results.filter(r=>!r.pending).length;const pct=Math.round(c/results.length*100);$('#bar').style.width=pct+'%';$('.progress').setAttribute('aria-valuenow',pct)};
+    const finishOne=i=>r=>{results[i]=r;done();render()};
+    const isAbort=e=>{if(e?.name!=='AbortError')throw e};
     if(settings.parallel){
-      await Promise.all(list.map((r,i)=>testResolver(r,opts,domains,ctrl.signal).then(finishOne(i))));
+      await Promise.all(list.map((r,i)=>testResolver(r,opts,domains,ctrl.signal).then(finishOne(i),isAbort)));
     }else{
-      for(let i=0;i<list.length;i++){
-        if(ctrl.signal.aborted)break;
+      for(let i=0;i<list.length&&!ctrl.signal.aborted;i++){
         $('#status').textContent='Testing '+list[i].n+' ('+(i+1)+'/'+list.length+')…';
-        const r=await testResolver(list[i],opts,domains,ctrl.signal);
-        results[i]=r;done();render();
+        await testResolver(list[i],opts,domains,ctrl.signal).then(finishOne(i),isAbort);
       }
     }
-  }catch(e){}
-  const elapsed=((performance.now()-started)/1000).toFixed(1);
-  const completed=results.filter(r=>!r.pending);
-  if(ctrl.signal.aborted){
-    state.results=completed.length?completed:null;
-    $('#status').textContent='Cancelled. '+completed.length+' of '+results.length+' resolvers completed.';
-  }else{
-    const tested=completed.filter(r=>!r.blocked);
-    const queries=tested.length*opts.rounds*2;
-    const fails=tested.reduce((s,r)=>s+Math.round(r.fail*opts.rounds*2),0);
-    $('#status').textContent='Benchmark complete in '+elapsed+' s — '+queries+' queries, '+(queries?((fails/queries)*100).toFixed(1):'0')+'% failed'+(tested.length<completed.length?', '+(completed.length-tested.length)+' not testable in a browser':'')+'.';
-    pushHistory({ts:Date.now(),priority:settings.priority,results:completed.map(r=>({n:r.n,c:r.c,u2:r.u2,f:r.fail,d:r.dnssec})),winner:bestFor(completed,effectiveWeights())?.n||'—'});
-    drawChart();renderHistoryList();beep();
+    const elapsed=((performance.now()-started)/1000).toFixed(1);
+    completed=results.filter(r=>!r.pending);
+    if(ctrl.signal.aborted){
+      state.results=completed.length?completed:null;
+      $('#status').textContent='Cancelled. '+completed.length+' of '+results.length+' resolvers completed.';
+    }else{
+      const tested=completed.filter(r=>!r.blocked);
+      const queries=tested.length*opts.rounds*2;
+      const fails=tested.reduce((s,r)=>s+Math.round(r.fail*opts.rounds*2),0);
+      $('#status').textContent='Benchmark complete in '+elapsed+' s — '+queries+' queries, '+(queries?((fails/queries)*100).toFixed(1):'0')+'% failed'+(tested.length<completed.length?', '+(completed.length-tested.length)+' not testable in a browser':'')+'.';
+      pushHistory({ts:Date.now(),priority:settings.priority,results:completed.map(r=>({n:r.n,c:r.c,u2:r.u2,f:r.fail,d:r.dnssec})),winner:bestFor(completed,effectiveWeights())?.n||'—'});
+      drawChart();renderHistoryList();beep();
+    }
+  }finally{
+    // Always release the run, even if rendering throws, so the Run button never stays disabled
+    state.running=false;
+    if(runController===ctrl)runController=null;
+    $('#run').disabled=false;$('#cancel').disabled=true;
+    render();
   }
-  state.running=false;b.disabled=false;$('#cancel').disabled=true;
-  render();
   const rec=bestFor(completed,effectiveWeights());
   if(rec){
     document.title='Best public DNS: '+rec.n+' — DoH Benchmark';
@@ -471,31 +506,32 @@ async function runBenchmark(){
   }
   updateScriptPreview();
 }
-function cancelRun(silent){
-  if(runController){runController.abort();runController=null}
-  if(!silent&&state.running){$('#status').textContent='Cancelling…'}
+function cancelRun(){
+  if(!runController)return;
+  runController.abort();runController=null;
+  if(state.running)$('#status').textContent='Cancelling…';
 }
 function bestFor(list,w){
-  const scored=list.filter(r=>r.c!==null).map(r=>({r,s:score(r,w)})).filter(x=>x.s>=0);
-  if(!scored.length)return null;
-  return scored.sort((a,b)=>b.s-a.s)[0].r;
+  const top=rankByScore(list.filter(r=>r.c!==null),w)[0];
+  return top&&top.s>=0?top.r:null;
 }
 function retest(name){
   if(state.running)return;
   const r=allResolvers().find(x=>x.n===name);
-  const i=state.results?.findIndex(x=>x.n===name);
-  if(!r||i==null||i<0)return;
-  const opts=runOpts();
-  const domains=currentDomains();
+  const results=state.results;
+  if(!r||!results||!results.some(x=>x.n===name))return;
   $('#status').textContent='Re-testing '+name+'…';
-  testResolver(r,opts,domains,new AbortController().signal).then(res=>{
-    state.results[i]=res;
+  testResolver(r,runOpts(),currentDomains(),new AbortController().signal).then(res=>{
+    // A full run or a removal may have replaced the results meanwhile; drop the stale result
+    const i=results.findIndex(x=>x.n===name);
+    if(state.results!==results||i<0){$('#status').textContent=name+' re-test discarded: the results changed meanwhile.';return}
+    results[i]=res;
     $('#status').textContent=res.blocked?name+' cannot be tested from a browser.':res.c==null?name+' re-test failed (no successful queries).':name+' re-tested: '+res.c.toFixed(0)+' ms cached median.';
-    render();drawChart();
+    render();
   }).catch(()=>{$('#status').textContent=name+' re-test failed.'});
 }
 
-function rowHtml(r,i,winner,prev){
+function rowHtml(r,rank,winner,prev){
   const tags=r.t.map(t=>`<span class="tag">${t}</span>`).join('')+(r.region?`<span class="tag${r.eu?' eu':''}">${r.region}</span>`:'');
   let cachedCell;
   if(r.pending)cachedCell='<span class="muted">Pending…</span>';
@@ -512,7 +548,7 @@ function rowHtml(r,i,winner,prev){
   const scoreCell=r.pending?'—':(r.s<0?'—':r.s.toFixed(1)+`<div class="bar" style="width:${Math.max(5,r.s*10)}%"></div>`);
   const expanded=state.expanded.has(r.n);
   return`<tr class="${winner?'winner':''}" data-name="${r.n}">
-<td>${r.pending?'…':i+1}</td>
+<td>${r.pending?'…':rank??'—'}</td>
 <td><div class="provider">${r.n}</div><div class="ip">${r.ip}</div><div class="tags">${tags}</div>
 <div class="row-actions" style="margin-top:6px">
 <button class="ghost sm" data-guide="${r.n}" title="Setup guide">Setup</button>
@@ -549,9 +585,9 @@ function render(){
   const res=state.results||[];
   const done=res.filter(r=>!r.pending);
   const scored=res.map(r=>r.pending?r:{...r,s:score(r,w)});
-  const q=($('#search').value||'').trim().toLowerCase();
+  const query=($('#search').value||'').trim().toLowerCase();
   const showBlocked=$('#showBlocked').checked;
-  const vis=scored.filter(r=>(showBlocked||!r.blocked)&&(!q||(r.n+' '+r.t.join(' ')+' '+r.ip+' '+(r.region||'')).toLowerCase().includes(q)));
+  const vis=scored.filter(r=>(showBlocked||!r.blocked)&&(!query||(r.n+' '+r.t.join(' ')+' '+r.ip+' '+(r.region||'')).toLowerCase().includes(query)));
   const sorted=sortResults(vis);
   const tb=$('#results');
   if(!res.length){
@@ -561,19 +597,23 @@ function render(){
   }
   const prev=prevRunResults();
   const best=bestFor(done,w)?.n;
+  // Rank is the score order among all finished resolvers, whatever the table is sorted or filtered by
+  const ranks=new Map(rankByScore(done,w).filter(x=>x.s>=0).map((x,i)=>[x.r.n,i+1]));
   let html='';
-  sorted.forEach((r,i)=>{
+  sorted.forEach(r=>{
     const winner=!r.pending&&r.n===best;
-    html+=rowHtml(r,i,winner,prev?prev[r.n]:null);
-    if(state.expanded.has(r.n))html+=detailHtml(r);
+    html+=rowHtml(r,ranks.get(r.n),winner,prev?prev[r.n]:null);
+    if(state.expanded.has(r.n)&&!r.pending)html+=detailHtml(r);
   });
   tb.innerHTML=html;
   renderSummary(done,w);
   renderWinners(done);
-  $('#count').textContent=done.length+' / '+res.length+' resolvers'+(q?' (filtered)':'')+(showBlocked?'':(res.filter(r=>r.blocked).length?' · '+res.filter(r=>r.blocked).length+' untestable hidden':''));
+  const hidden=showBlocked?0:res.filter(r=>r.blocked).length;
+  $('#count').textContent=done.length+' / '+res.length+' resolvers'+(query?' (filtered)':'')+(hidden?' · '+hidden+' untestable hidden':'');
   $$('#table th').forEach(th=>{
-    const k=th.dataset.k;
-    th.querySelector('.arr').textContent=state.sort.key===k?(state.sort.dir===1?'▲':'▼'):'';
+    const active=state.sort.key===th.dataset.k;
+    th.querySelector('.arr').textContent=active?(state.sort.dir===1?'▲':'▼'):'';
+    th.setAttribute('aria-sort',active?(state.sort.dir===1?'ascending':'descending'):'none');
   });
 }
 function sortResults(a){
@@ -590,9 +630,8 @@ function renderSummary(done,w){
   const z=$('#summary');
   if(!done.length){z.hidden=true;return}
   const rec=bestFor(done,w);
-  const withC=done.filter(r=>r.c!==null);
-  const fast=withC.length?withC.reduce((a,b)=>a.c<b.c?a:b):null;
-  const rel=done.reduce((a,b)=>a.fail<b.fail?a:b);
+  const fast=fastestCached(done);
+  const rel=mostReliable(done);
   const validating=done.filter(r=>r.dnssec==='yes').length;
   z.hidden=false;
   z.innerHTML=`
@@ -606,10 +645,10 @@ function renderWinners(done){
   if(!done.length){z.hidden=true;return}
   const withC=done.filter(r=>r.c!==null);
   if(!withC.length){z.hidden=true;return}
-  const best=(k,label)=>{const w=withC.reduce((a,b)=>(a[k]??-1)>(b[k]??-1)?a:b);return`<span class="chip">${label}: <b>${w.n}</b> <span class="muted">(${k==='speed'?metricValues(w).speed.toFixed(1):w[k]})</span></span>`};
-  const fast=withC.reduce((a,b)=>a.c<b.c?a:b);
+  const best=(k,label)=>{const w=withC.reduce((a,b)=>(a[k]??-1)>(b[k]??-1)?a:b);return`<span class="chip">${label}: <b>${w.n}</b> <span class="muted">(${w[k]})</span></span>`};
+  const fast=fastestCached(withC);
   const fastU=withC.filter(r=>r.u2!=null).sort((a,b)=>a.u2-b.u2)[0];
-  const rel=done.reduce((a,b)=>a.fail<b.fail?a:b);
+  const rel=mostReliable(withC);
   z.hidden=false;
   z.innerHTML=`<span class="chip">Fastest cached: <b>${fast.n}</b> <span class="muted">(${fast.c.toFixed(0)} ms)</span></span>`
   +(fastU?`<span class="chip">Fastest uncached: <b>${fastU.n}</b> <span class="muted">(${fastU.u2.toFixed(0)} ms)</span></span>`:'')
@@ -622,52 +661,58 @@ function drawChart(){
   const cv=$('#chart');if(!cv)return;
   const ctx=cv.getContext('2d');
   if(!ctx)return;
-  const W=cv.parentElement.clientWidth-44,H=240,dpr=window.devicePixelRatio||1;
+  const W=cv.parentElement.clientWidth-44,H=270,dpr=window.devicePixelRatio||1;
   cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
   const cs=getComputedStyle(document.documentElement);
   const accent=cs.getPropertyValue('--accent').trim(),muted=cs.getPropertyValue('--muted').trim(),line=cs.getPropertyValue('--line').trim();
-  const runs=history();
+  const runs=loadHistory();
   ctx.font='12px system-ui';ctx.fillStyle=muted;ctx.textAlign='left';
   if(!runs.length){ctx.fillText('Run a benchmark to see a history chart.',4,20);return}
   const run=runs[runs.length-1];
-  const prev=runs.length>1?Object.fromEntries(runs[runs.length-2].results.map(r=>[r.n,r])):{};
+  const prev=prevRunResults()||{};
   const entries=run.results.filter(r=>r.c!=null).sort((a,b)=>a.c-b.c).slice(0,12);
   if(!entries.length){ctx.fillText('No successful lookups in the latest run.',4,20);return}
   const max=Math.max(...entries.map(r=>r.c),...entries.map(r=>prev[r.n]?.c||0))*1.18||1;
-  const padT=22,padB=66,slot=(W-8)/entries.length,bw=Math.min(30,slot*.36);
+  // Use the short first word as a label only where it is unique (several resolvers share "Quad9", "AdGuard"…)
+  const firsts=entries.map(r=>shortName(r.n));
+  const label=(r,i)=>firsts.filter(f=>f===firsts[i]).length>1?(r.n.length>16?r.n.slice(0,15)+'…':r.n):firsts[i];
+  // Labels are rotated 45° down-left from each bar: leave room below and to the left so none is clipped
+  const reach=w=>Math.ceil(w*Math.SQRT1_2);
+  const padB=Math.max(66,22+Math.max(...entries.map((r,i)=>reach(ctx.measureText(label(r,i)).width))));
+  const padL=Math.max(4,reach(ctx.measureText(label(entries[0],0)).width)-Math.floor(W/entries.length/2));
+  const padT=22,slot=(W-padL-4)/entries.length,bw=Math.min(30,slot*.36);
   ctx.strokeStyle=line;ctx.lineWidth=1;
   for(let g=0;g<=4;g++){const y=padT+(H-padT-padB)*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.fillStyle=muted;ctx.fillText((max*(4-g)/4).toFixed(0)+' ms',4,y-3)}
   entries.forEach((r,i)=>{
-    const x=4+slot*i+slot/2;
+    const x=padL+slot*i+slot/2;
     const h=(r.c/max)*(H-padT-padB);
     if(prev[r.n]?.c!=null){const hp=(prev[r.n].c/max)*(H-padT-padB);ctx.fillStyle=line;ctx.fillRect(x-bw-2,H-padB-hp,bw,hp)}
     ctx.fillStyle=accent;ctx.fillRect(x+2,H-padB-h,bw,h);
     ctx.fillStyle=muted;ctx.textAlign='center';
     ctx.fillText(r.c.toFixed(0),x+bw/2+2,H-padB-h-6);
     ctx.save();ctx.translate(x+bw/2+2,H-padB+10);ctx.rotate(-Math.PI/4);ctx.textAlign='right';
-    ctx.fillText(shortName(r.n),0,0);ctx.restore();
+    ctx.fillText(label(r,i),0,0);ctx.restore();
   });
 }
 function shortName(n){return n.split(' ')[0]}
 function renderHistoryList(){
-  const h=history().slice(-8).reverse();
+  const h=loadHistory().slice(-8).reverse();
   $('#historyList').innerHTML=h.length?h.map(r=>`<div class="hitem"><span><b>${r.winner}</b> <span class="muted">— ${labelFor(r.priority)}</span></span><span class="muted">${new Date(r.ts).toLocaleString()}</span></div>`).join(''):'<p class="muted small">No runs yet.</p>';
 }
 
 function exportCSV(){
-  const res=(state.results||[]).filter(r=>!r.pending);
+  const res=finishedResults();
   if(!res.length)return;
-  const w=effectiveWeights();
   const rows=[['rank','name','ip','endpoint','cached_ms','uncached_ms','failure_pct','dnssec','score'].join(',')];
-  res.map(r=>({r,s:score(r,w)})).sort((a,b)=>b.s-a.s).forEach((x,i)=>{
+  rankByScore(res,effectiveWeights()).forEach((x,i)=>{
     rows.push([i+1,`"${x.r.n}"`,x.r.ip,`"${x.r.u}"`,x.r.c==null?'':x.r.c.toFixed(1),x.r.u2==null?'':x.r.u2.toFixed(1),(x.r.fail*100).toFixed(1),x.r.dnssec,x.s<0?'':x.s.toFixed(2)].join(','));
   });
   download('dns-benchmark.csv',rows.join('\n'),'text/csv');
 }
 function exportJSON(){
-  const res=(state.results||[]).filter(r=>!r.pending);
+  const res=finishedResults();
   if(!res.length)return;
   download('dns-benchmark.json',JSON.stringify({ts:new Date().toISOString(),priority:settings.priority,weights:effectiveWeights(),results:res},null,2),'application/json');
 }
@@ -679,31 +724,23 @@ function download(name,content,type){
 }
 async function copyText(t){
   try{await navigator.clipboard.writeText(t);return true}
-  catch{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch{}ta.remove();return true}
+  catch{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}
 }
 function copyTable(){
-  const res=(state.results||[]).filter(r=>!r.pending);
+  const res=finishedResults();
   if(!res.length)return;
-  const w=effectiveWeights();
-  const lines=res.map(r=>({r,s:score(r,w)})).sort((a,b)=>b.s-a.s).map((x,i)=>`| ${i+1} | ${x.r.n} | ${x.r.c==null?'Failed':x.r.c.toFixed(0)+' ms'} | ${x.r.u2==null?'—':x.r.u2.toFixed(0)+' ms'} | ${(x.r.fail*100).toFixed(0)}% | ${x.s<0?'—':x.s.toFixed(1)} |`);
-  copyText('| Rank | Resolver | Cached | Uncached | Failures | Score |\n|---|---|---|---|---|---|\n'+lines.join('\n')).then(()=>{$('#status').textContent='Results table copied as Markdown.'});
+  const lines=rankByScore(res,effectiveWeights()).map((x,i)=>`| ${i+1} | ${x.r.n} | ${x.r.c==null?'Failed':x.r.c.toFixed(0)+' ms'} | ${x.r.u2==null?'—':x.r.u2.toFixed(0)+' ms'} | ${(x.r.fail*100).toFixed(0)}% | ${x.s<0?'—':x.s.toFixed(1)} |`);
+  copyText('| Rank | Resolver | Cached | Uncached | Failures | Score |\n|---|---|---|---|---|---|\n'+lines.join('\n')).then(ok=>copyStatus(ok,'Results table copied as Markdown.'));
 }
 function shareSettings(){
-  const s={priority:settings.priority,qtype:settings.qtype,rounds:settings.rounds,timeout:settings.timeout,parallel:settings.parallel,filters:settings.filters,randomize:settings.randomize,weights:settings.weights,theme:settings.theme};
-  copyText(location.origin+location.pathname+'#s='+b64enc(JSON.stringify(s))).then(()=>{$('#status').textContent='Shareable settings link copied to clipboard.'});
+  const s=Object.fromEntries(SHARED_KEYS.map(k=>[k,settings[k]]));s.weights=settings.weights;
+  copyText(location.origin+location.pathname+'#s='+b64enc(JSON.stringify(s))).then(ok=>copyStatus(ok,'Shareable settings link copied to clipboard.'));
 }
+function copyStatus(ok,msg){$('#status').textContent=ok?msg:'Copy failed: your browser blocked clipboard access.'}
 function applyHash(){
   const m=location.hash.match(/#s=([A-Za-z0-9\-_]+)/);
   if(!m)return;
-  try{
-    const s=JSON.parse(b64dec(m[1]));
-    const allowed=['priority','qtype','rounds','timeout','parallel','filters','randomize','weights','theme'];
-    const ok={priority:v=>v in PRESETS,qtype:v=>['A','AAAA','HTTPS','TXT','MX','NS','CNAME','CAA'].includes(v),rounds:v=>typeof v==="number"&&v>=1&&v<=15,timeout:v=>[2000,5000,10000].includes(v),parallel:v=>typeof v==='boolean',filters:v=>typeof v==='boolean',randomize:v=>typeof v==='boolean',theme:v=>v==='dark'||v==='light'};
-    for(const k of allowed)if(k!=='weights'&&s[k]!==undefined&&ok[k](s[k]))settings[k]=s[k];
-    const w={...loadSettings().weights};
-    if(s.weights&&typeof s.weights==='object')for(const k of Object.keys(w)){const v=s.weights[k];if(typeof v==='number'&&v>=0&&v<=10)w[k]=v}
-    settings.weights=w;
-  }catch{}
+  try{mergeSettings(settings,JSON.parse(b64dec(m[1])),SHARED_KEYS)}catch{}
 }
 
 function guideHtml(r){
@@ -711,7 +748,7 @@ function guideHtml(r){
   return`<h3>${r.n}</h3>
 <p class="small">IP address: <b>${r.ip}</b><br>DNS-over-HTTPS: <code>${r.u}</code>${dot?'<br>DNS-over-TLS / Android Private DNS hostname: <code>'+dot+'</code>':''}</p>
 <div class="copyrow">
-${r.ip!=='custom'&&r.ip!=='per config'?`<button class="ghost sm" data-copy="${r.ip}">Copy IP</button>`:''}
+${hasFixedIp(r)?`<button class="ghost sm" data-copy="${r.ip}">Copy IP</button>`:''}
 <button class="ghost sm" data-copy="${r.u}">Copy DoH URL</button>
 ${dot?`<button class="ghost sm" data-copy="${dot}">Copy DoT hostname</button>`:''}
 <button class="ghost sm" data-scripts="${r.n}">Setup scripts</button>
@@ -744,17 +781,44 @@ function openGuide(name){
 }
 function closeGuide(){try{$('#guide').close()}catch{}}
 function dnsValue(r){
-  if(r.ip&&r.ip!=='custom'&&r.ip!=='per config')return r.ip;
+  if(hasFixedIp(r))return r.ip;
   try{return new URL(r.u).hostname}catch{return r.u}
+}
+// Shell lines that set DNS: a fixed IP, or a hostname resolved when the script runs
+// (DNS settings need IP addresses). Resolution is skipped when reverting.
+function shellDnsSetup(r,resolveCmd){
+  const dns=dnsValue(r);
+  if(hasFixedIp(r))return`DNS="${dns}"`;
+  return`# This resolver is identified by a hostname, not a fixed IP. DNS settings
+# need an IP address, so the hostname is resolved over your current DNS.
+DNS_HOST="${dns}"
+DNS=""
+if [ "$REVERT" = "0" ]; then
+  DNS=$(${resolveCmd})
+  if [ -z "$DNS" ]; then
+    echo "Could not resolve $DNS_HOST to an IP address." >&2
+    exit 1
+  fi
+fi`;
 }
 function windowsScript(r){
   const dns=dnsValue(r);
-  const note=dns!==r.ip?'# NOTE: this resolver is identified by a hostname, not a fixed IP.\n# Windows requires IP addresses for DNS servers. Resolve the hostname\n# (e.g. nslookup '+dns+') and replace the DNS value below with the IP.\n':'';
+  const servers=hasFixedIp(r)?`$DnsServers = @("${dns}")`:`# This resolver is identified by a hostname, not a fixed IP. Windows needs
+# IP addresses, so the hostname is resolved over your current DNS.
+$DnsHost = "${dns}"
+$DnsServers = @()
+if (-not $Revert) {
+  $DnsServers = @(Resolve-DnsName -Name $DnsHost -Type A -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq "A" } | ForEach-Object { $_.IPAddress })
+  if ($DnsServers.Count -eq 0) {
+    Write-Error "Could not resolve $DnsHost to an IP address."
+    exit 1
+  }
+}`;
   return`# Best Public DNS - setup script for Windows
 # Resolver: ${r.n}
 # DNS server: ${dns}
 # DoH endpoint: ${r.u}
-${note}
+#
 # Run from an elevated PowerShell (right-click > Run as administrator):
 #   powershell -ExecutionPolicy Bypass -File .\\set-dns-windows.ps1
 #
@@ -763,15 +827,15 @@ ${note}
 
 param([switch]$Revert)
 
-$DnsServers = @("${dns}")
-
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Write-Host "Requesting administrator privileges..."
   $extra = if ($Revert) { "-Revert" } else { "" }
-  Start-Process powershell -Verb RunAs -ArgumentList "-ExecutionPolicy Bypass -File '${'$'}PSCommandPath' $extra"
+  Start-Process powershell -Verb RunAs -ArgumentList "-ExecutionPolicy Bypass -File \`"$PSCommandPath\`" $extra"
   exit
 }
+
+${servers}
 
 $adapters = Get-NetAdapter | Where-Object Status -eq "Up"
 
@@ -781,7 +845,7 @@ foreach ($adapter in $adapters) {
     Write-Host "Reverting $name to automatic (DHCP) DNS..."
     Set-DnsClientServerAddress -InterfaceAlias $name -ResetServerAddresses
   } else {
-    Write-Host "Setting DNS on $name to ${dns}..."
+    Write-Host "Setting DNS on $name to $($DnsServers -join ', ')..."
     Set-DnsClientServerAddress -InterfaceAlias $name -ServerAddresses $DnsServers
   }
 }
@@ -799,13 +863,12 @@ if (-not $Revert) {
 }
 function macScript(r){
   const dns=dnsValue(r);
-  const note=dns!==r.ip?'# NOTE: this resolver is identified by a hostname, not a fixed IP.\n# Older macOS versions may require an IP address here.\n':'';
   return`#!/bin/bash
 # Best Public DNS - setup script for macOS
 # Resolver: ${r.n}
 # DNS server: ${dns}
 # DoH endpoint: ${r.u}
-${note}
+#
 # Double-click this file, or run: sudo bash set-dns-macos.command
 #
 # Revert every network service to automatic DNS:
@@ -813,23 +876,26 @@ ${note}
 
 set -u
 
-DNS="${dns}"
 REVERT=0
 [ "\${1:-}" = "--revert" ] && REVERT=1
 
 if [ "$(id -u)" != "0" ]; then
   echo "Requesting administrator privileges..."
-  exec sudo "$0" "$@"
+  exec sudo bash "$0" "$@"
 fi
 
-SERVICES=$(networksetup -listallnetworkservices | tail -n +2)
+${shellDnsSetup(r,`dscacheutil -q host -a name "$DNS_HOST" | awk '/^ip_address:/{print $2; exit}'`)}
+
+# One service per line; names can contain spaces, and disabled ones start with "*"
+SERVICES=$(networksetup -listallnetworkservices | tail -n +2 | sed 's/^\\*//')
 
 if [ -z "$SERVICES" ]; then
   echo "No network services found." >&2
   exit 1
 fi
 
-for SVC in $SERVICES; do
+while IFS= read -r SVC; do
+  [ -n "$SVC" ] || continue
   if [ "$REVERT" = "1" ]; then
     echo "Reverting '$SVC' to automatic DNS..."
     networksetup -setdnsservers "$SVC" empty
@@ -837,7 +903,7 @@ for SVC in $SERVICES; do
     echo "Setting DNS on '$SVC' to $DNS..."
     networksetup -setdnsservers "$SVC" "$DNS"
   fi
-done
+done <<< "$SERVICES"
 
 echo "Flushing DNS cache..."
 dscacheutil -flushcache
@@ -845,34 +911,40 @@ killall -HUP mDNSResponder
 
 echo "Done. Verify with: networksetup -getdnsservers Wi-Fi"
 if [ "$REVERT" = "0" ]; then
-  echo "Revert any time with: sudo $0 --revert"
+  echo "Revert any time with: sudo bash $0 --revert"
 fi
 `;
 }
 function linuxScript(r,dot){
   const dns=dnsValue(r);
-  const note=dns!==r.ip?'# NOTE: this resolver is identified by a hostname, not a fixed IP.\n# It must resolve over your current DNS before this script runs.\n# Consider replacing DNS below with a resolved IP address.\n':'';
+  // systemd-resolved needs the provider's TLS name (DNS=ip#name) to verify the certificate
+  const sni=dot&&r.dot?'#'+r.dot:'';
   const dotLine=dot?'DNSOverTLS=opportunistic':'';
+  const nmDot=dot?`
+      # DNS-over-TLS through NetworkManager (1.34+, with systemd-resolved as its DNS backend)
+      nmcli con mod "$CON" connection.dns-over-tls opportunistic 2>/dev/null || echo "  This NetworkManager cannot set DNS-over-TLS; skipped."`:'';
+  const dotMsg=dot?'enabled (opportunistic'+(sni?', TLS name '+r.dot:'')+'; edit the config to DNSOverTLS=yes to require it)':'not enabled; add DNSOverTLS=opportunistic to the config to enable it';
   return`#!/bin/bash
 # Best Public DNS - setup script for Linux
 # Resolver: ${r.n}
 # DNS server: ${dns}
 # DoH endpoint: ${r.u}
-${note}
+#
 # Run: sudo bash set-dns-linux.sh
 # Revert: sudo bash set-dns-linux.sh --revert
 # Auto-detects NetworkManager, then systemd-resolved, then /etc/resolv.conf.
 
 set -u
 
-DNS="${dns}"
 REVERT=0
 [ "\${1:-}" = "--revert" ] && REVERT=1
 
 if [ "$(id -u)" != "0" ]; then
   echo "Requesting administrator privileges..."
-  exec sudo "$0" "$@"
+  exec sudo bash "$0" "$@"
 fi
+
+${shellDnsSetup(r,`getent ahostsv4 "$DNS_HOST" | awk 'NR==1{print $1}'`)}
 
 if command -v nmcli >/dev/null 2>&1 && { systemctl is-active --quiet NetworkManager 2>/dev/null || pgrep -x NetworkManager >/dev/null 2>&1; }; then
   echo "Detected NetworkManager."
@@ -884,10 +956,11 @@ if command -v nmcli >/dev/null 2>&1 && { systemctl is-active --quiet NetworkMana
     if [ "$REVERT" = "1" ]; then
       echo "Reverting connection '$CON' to automatic DNS..."
       nmcli con mod "$CON" ipv4.dns "" ipv4.ignore-auto-dns no ipv6.dns "" ipv6.ignore-auto-dns no
+      nmcli con mod "$CON" connection.dns-over-tls default 2>/dev/null || true
     else
       echo "Setting DNS on connection '$CON' to $DNS..."
       # Set the address on its own IP family; ignore router-supplied DNS on both
-      nmcli con mod "$CON" "$FAM.dns" "$DNS" ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes
+      nmcli con mod "$CON" "$FAM.dns" "$DNS" ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes${nmDot}
     fi
     nmcli con up "$CON" >/dev/null 2>&1 || true
   done
@@ -899,14 +972,14 @@ elif systemctl is-active --quiet systemd-resolved 2>/dev/null; then
     mkdir -p /etc/systemd/resolved.conf.d
     cat > /etc/systemd/resolved.conf.d/best-public-dns.conf <<EOF
 [Resolve]
-DNS=$DNS
+DNS=$DNS${sni}
 ${dotLine}
 EOF
   fi
   systemctl restart systemd-resolved
   resolvectl flush-caches 2>/dev/null || true
   if [ "$REVERT" = "0" ]; then
-    echo "DNS-over-TLS: ${dot?'enabled (opportunistic; edit the config to DNSOverTLS=yes to require it)':'not enabled; add DNSOverTLS=opportunistic to the config to enable it'}"
+    echo "DNS-over-TLS: ${dotMsg}"
     echo "If /etc/resolv.conf is a plain file, point it at the local stub with:"
     echo "  printf 'nameserver 127.0.0.53\\n' > /etc/resolv.conf"
   fi
@@ -948,14 +1021,13 @@ function beep(){
     g.gain.setValueAtTime(.001,ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(.08,ctx.currentTime+.02);
     g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.45);
+    o.onended=()=>ctx.close();
     o.start();o.stop(ctx.currentTime+.5);
   }catch{}
 }
 function applyTheme(){
   document.documentElement.dataset.theme=settings.theme;
-  $('#themeIcon').innerHTML=settings.theme==='dark'
-    ?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
-    :'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  $('#themeIcon').innerHTML=settings.theme==='dark'?ICON_SUN:ICON_MOON;
 }
 function renderCustomList(){
   const c=customResolvers();
@@ -971,10 +1043,11 @@ function populateScriptResolvers(){
   sel.innerHTML=allResolvers().map(r=>`<option value="${r.n}">${r.n}</option>`).join('');
   if(cur&&allResolvers().some(r=>r.n===cur))sel.value=cur;
 }
+function scriptOptions(platform=$('#scriptPlatform').value){
+  return{platform,r:currentScriptResolver(),dot:platform==='linux'&&$('#scriptDot').checked};
+}
 function updateScriptPreview(){
-  const platform=$('#scriptPlatform').value;
-  const r=currentScriptResolver();
-  const dot=platform==='linux'&&$('#scriptDot').checked;
+  const{platform,r,dot}=scriptOptions();
   $('#scriptDot').disabled=platform!=='linux';
   $('#scriptPreview').textContent=buildScript(platform,r,dot);
   const notes=[];
@@ -984,6 +1057,8 @@ function updateScriptPreview(){
   notes.push('Revert: pass -Revert (Windows) or --revert (macOS/Linux)');
   $('#scriptNote').textContent=notes.join(' · ');
 }
+function populateQtypes(){$('#qtype').innerHTML=Object.keys(QT).map(t=>`<option>${t}</option>`).join('')}
+function syncWeightsPanel(){$('#weights').hidden=settings.priority!=='custom'}
 function syncControls(){
   $('#priority').value=settings.priority;
   $('#qtype').value=settings.qtype;
@@ -996,7 +1071,7 @@ function syncControls(){
   $('#domains').value=settings.domains.join(', ');
   $$('#weights input[type=range]').forEach(inp=>{inp.value=settings.weights[inp.dataset.w]});
   updateWeightLabels();
-  $('#weights').hidden=settings.priority!=='custom';
+  syncWeightsPanel();
 }
 function updateWeightLabels(){
   $$('#weights input[type=range]').forEach(inp=>{$('#wv-'+inp.dataset.w).textContent=(+inp.value).toFixed(1)});
@@ -1006,14 +1081,15 @@ async function clientInfo(){
     const r=await fetch('https://dns.google/resolve?name=o-o.myaddr.l.google.com&type=TXT',{headers:{accept:'application/dns-json'},cache:'no-store',referrerpolicy:'no-referrer'});
     const j=await r.json();
     const ans=(j.Answer||[]).find(a=>a.type===16);
-    if(ans){const ip=String(ans.data).replace(/"/g,'').trim();if(ip){const el=$('#client');el.hidden=false;el.innerHTML='Your public IP as seen by Google: <b>'+ip+'</b>'}}
+    const ip=ans?String(ans.data).replace(/"/g,'').trim():'';
+    if(ip){const el=$('#client'),b=document.createElement('b');b.textContent=ip;el.replaceChildren('Your public IP as seen by Google: ',b);el.hidden=false}
   }catch{}
 }
 
 function bind(){
   $('#run').onclick=runBenchmark;
-  $('#cancel').onclick=()=>cancelRun(false);
-  $('#priority').onchange=e=>{settings.priority=e.target.value;saveSettings();$('#weights').hidden=settings.priority!=='custom';render()};
+  $('#cancel').onclick=cancelRun;
+  $('#priority').onchange=e=>{settings.priority=e.target.value;saveSettings();syncWeightsPanel();render()};
   $('#qtype').onchange=e=>{settings.qtype=e.target.value;saveSettings()};
   $('#rounds').onchange=e=>{settings.rounds=clamp(+e.target.value||5,1,15);e.target.value=settings.rounds;saveSettings()};
   $('#timeout').onchange=e=>{settings.timeout=+e.target.value;saveSettings()};
@@ -1035,7 +1111,7 @@ function bind(){
     if(allResolvers().some(r=>r.n===n)){$('#status').textContent='A resolver with that name already exists.';return}
     const c=customResolvers();
     if(c.some(r=>r.u===u)||R.some(r=>r.u===u)){$('#status').textContent='That endpoint is already in the list.';return}
-    c.push({n,u,ip:'custom',t:['custom'],region:'Custom',privacy:5,security:0,family:0,ads:0,dot:''});
+    c.push(customEntry(n,u));
     saveCustom(c);renderCustomList();populateScriptResolvers();
     $('#cname').value='';$('#curl').value='';
     $('#status').textContent=n+' added to the benchmark list.';
@@ -1056,22 +1132,18 @@ function bind(){
   $('#scriptPlatform').onchange=updateScriptPreview;
   $('#scriptDot').onchange=updateScriptPreview;
   $('#downloadScript').onclick=()=>{
-    const platform=$('#scriptPlatform').value;
-    const r=currentScriptResolver();
-    const dot=platform==='linux'&&$('#scriptDot').checked;
+    const{platform,r,dot}=scriptOptions();
     download(scriptFilename(platform),buildScript(platform,r,dot),scriptMime(platform));
     $('#status').textContent=scriptFilename(platform)+' downloaded. Review it before running.';
   };
   $('#downloadAllScripts').onclick=()=>{
-    const r=currentScriptResolver();
-    const dot=$('#scriptDot').checked;
-    ['windows','macos','linux'].forEach((p,i)=>setTimeout(()=>download(scriptFilename(p),buildScript(p,r,p==='linux'&&dot),scriptMime(p)),i*400));
+    ['windows','macos','linux'].forEach((p,i)=>{const{r,dot}=scriptOptions(p);setTimeout(()=>download(scriptFilename(p),buildScript(p,r,dot),scriptMime(p)),i*400)});
     $('#status').textContent='Downloading scripts for all three platforms.';
   };
-  $('#copyScript').onclick=()=>copyText($('#scriptPreview').textContent).then(()=>{$('#status').textContent='Script copied to clipboard.'});
+  $('#copyScript').onclick=()=>copyText($('#scriptPreview').textContent).then(ok=>copyStatus(ok,'Script copied to clipboard.'));
   document.addEventListener('click',e=>{
     const cp=e.target.closest('[data-copy]');
-    if(cp){copyText(cp.dataset.copy).then(()=>{$('#status').textContent='Copied: '+cp.dataset.copy});return}
+    if(cp){copyText(cp.dataset.copy).then(ok=>copyStatus(ok,'Copied: '+cp.dataset.copy));return}
     const g=e.target.closest('[data-guide]');
     if(g){openGuide(g.dataset.guide);return}
     const sc=e.target.closest('[data-scripts]');
@@ -1088,12 +1160,24 @@ function bind(){
     const tg=e.target.closest('[data-toggle]');
     if(tg){const n=tg.dataset.toggle;state.expanded.has(n)?state.expanded.delete(n):state.expanded.add(n);render();return}
     const rm=e.target.closest('[data-rmcustom]');
-    if(rm!=null&&rm.dataset.rmcustom!==undefined){const c=customResolvers();c.splice(+rm.dataset.rmcustom,1);saveCustom(c);renderCustomList();if(state.results)state.results=state.results.filter(r=>r.n!==rm.closest('.tag').firstChild.textContent);render();return}
+    if(rm){
+      const c=customResolvers();
+      const [gone]=c.splice(+rm.dataset.rmcustom,1);
+      if(!gone)return;
+      saveCustom(c);renderCustomList();populateScriptResolvers();updateScriptPreview();
+      if(state.results)state.results=state.results.filter(r=>r.n!==gone.n);
+      state.expanded.delete(gone.n);
+      render();return;
+    }
   });
-  $$('#table th').forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k;
-    if(state.sort.key===k)state.sort.dir*=-1;else state.sort={key:k,dir:k==='name'?1:-1};
-    render();
+  $$('#table th').forEach(th=>{
+    th.tabIndex=0;
+    th.onclick=()=>{
+      const k=th.dataset.k;
+      if(state.sort.key===k)state.sort.dir*=-1;else state.sort={key:k,dir:k==='name'?1:-1};
+      render();
+    };
+    th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();th.click()}};
   });
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runBenchmark()}
@@ -1104,6 +1188,7 @@ function bind(){
 }
 
 applyHash();
+populateQtypes();
 syncControls();
 applyTheme();
 bind();
